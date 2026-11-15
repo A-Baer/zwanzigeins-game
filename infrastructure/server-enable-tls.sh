@@ -3,9 +3,9 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 DOMAIN='zwanzigeins.baer-software.com'
-SERVER_IPV4='165.245.251.172'
+SERVER_IPV4='63.183.200.98'
 CERTBOT_EMAIL='anthony.baer@baer-software.com'
-EXISTING_VHOST='/etc/nginx/sites-available/baer-software.com'
+EXISTING_VHOST='/etc/nginx/sites-available/baer-software'
 TARGET_VHOST="/etc/nginx/sites-available/$DOMAIN"
 DEPLOYED_INDEX='/var/www/zwanzigeins-game/current/index.html'
 

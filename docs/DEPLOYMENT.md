@@ -3,7 +3,7 @@
 Die Flutter-Web-App wird als eigener statischer Virtual Host bereitgestellt:
 
 - URL: `https://zwanzigeins.baer-software.com`
-- Server: `165.245.251.172`
+- Server: `63.183.200.98`
 - Deployment-Pfad: `/var/www/zwanzigeins-game`
 - Quellcode: ausschließlich `https://github.com/A-Baer/zwanzigeins-game.git`
 - Flutter: `3.47.4`, auf dem Server aus dem offiziellen, SHA-256-geprüften Archiv
@@ -20,7 +20,7 @@ Nginx-Datei und ein eigenes Let's-Encrypt-Zertifikat.
    `root` ausführen.
 2. Den ersten exakten Git-Commit über `deploy.sh` veröffentlichen. Der lokale
    Health-Check läuft zunächst über HTTP mit fest gesetztem Host-Header.
-3. Den Porkbun-A-Record `zwanzigeins` mit TTL 600 auf `165.245.251.172` anlegen.
+3. Den Porkbun-A-Record `zwanzigeins` mit TTL 600 auf `63.183.200.98` anlegen.
 4. Warten, bis ausschließlich diese IPv4-Adresse aufgelöst wird.
 5. Das geprüfte `infrastructure/server-enable-tls.sh` ebenso übertragen,
    vergleichen und als `root` ausführen.

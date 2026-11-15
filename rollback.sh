@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-DEPLOY_HOST='deploy@165.245.251.172'
+DEPLOY_HOST='deploy@63.183.200.98'
 REMOTE_SCRIPT='/tmp/zwanzigeins-game-rollback.sh'
 LOCAL_SCRIPT='infrastructure/rollback-remote.sh'
 
