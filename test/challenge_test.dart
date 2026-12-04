@@ -37,8 +37,10 @@ void main() {
         for (final q in round.questions) {
           expect(q.number, inInclusiveRange(11, 99));
           for (final mode in SpeechMode.values) {
-            expect(q.options(mode).toSet().length, 4);
-            expect(q.options(mode), contains(q.answer(mode)));
+            if (q.category != ChallengeCategory.addition) {
+              expect(q.options(mode).toSet().length, 4);
+              expect(q.options(mode), contains(q.answer(mode)));
+            }
             if (q.category == ChallengeCategory.build) {
               final tokens = q.tokens(mode);
               final expected = mode == SpeechMode.placeValue
@@ -56,16 +58,112 @@ void main() {
             }
             if (q.category == ChallengeCategory.addition) {
               expect(q.leftOperand, isNotNull);
-              expect(q.leftOperand, greaterThan(0));
-              expect(q.rightOperand, greaterThan(0));
+              for (final operand in [q.leftOperand!, q.rightOperand]) {
+                expect(operand, inInclusiveRange(11, 88));
+                expect(operand % 10, isNot(0));
+              }
               expect(q.leftOperand! + q.rightOperand, q.number);
               expect(q.answer(mode), '${q.number}');
+              expect(q.options(mode), isEmpty);
             }
           }
         }
       }
     }
   });
+  test('addition rounds follow a fixed difficulty profile', () {
+    for (var seed = 0; seed < 100; seed++) {
+      final factory = ChallengeFactory(random: Random(seed));
+      final addition = factory.create(ChallengeCategory.addition).questions;
+      expect(addition.where((q) => q.crossesTen).length, 6);
+      expect(addition.where((q) => !q.crossesTen).length, 4);
+      // No task repeats, not even with swapped operands.
+      expect(
+        addition
+            .map((q) => ([q.leftOperand!, q.rightOperand]..sort()).join('+'))
+            .toSet()
+            .length,
+        10,
+      );
+
+      final mixed = factory
+          .create(ChallengeCategory.mixed)
+          .questions
+          .where((q) => q.category == ChallengeCategory.addition)
+          .toList();
+      expect(mixed.map((q) => q.crossesTen).toSet(), {true, false});
+    }
+  });
+  test('addition is spoken per mode and explained tens first', () {
+    final plain = ChallengeQuestion(
+      number: 78,
+      category: ChallengeCategory.addition,
+      choices: const [],
+      shuffleSeed: 0,
+      leftOperand: 46,
+    );
+    expect(
+      plain.additionSpeech(SpeechMode.placeValue),
+      'vierzig sechs plus dreißig zwei',
+    );
+    expect(
+      plain.additionSpeech(SpeechMode.traditional),
+      'sechsundvierzig plus zweiunddreißig',
+    );
+    expect(plain.crossesTen, isFalse);
+    expect(plain.additionSteps, ['40 + 30 = 70', '6 + 2 = 8', '70 + 8 = 78']);
+    expect(plain.isTransposition('87'), isTrue);
+    expect(plain.isTransposition('78'), isFalse);
+    expect(plain.isTransposition('8'), isFalse);
+
+    final carry = ChallengeQuestion(
+      number: 85,
+      category: ChallengeCategory.addition,
+      choices: const [],
+      shuffleSeed: 0,
+      leftOperand: 38,
+    );
+    expect(carry.crossesTen, isTrue);
+    expect(carry.additionSteps, ['30 + 40 = 70', '8 + 7 = 15', '70 + 15 = 85']);
+  });
+  test(
+    'categories with addition keep bests under a new rule version',
+    () async {
+      expect(ChallengeRound.rulesFor(ChallengeCategory.addition), 'local-v2');
+      expect(ChallengeRound.rulesFor(ChallengeCategory.mixed), 'local-v2');
+      expect(ChallengeRound.rulesFor(ChallengeCategory.listen), 'local-v1');
+      expect(
+        result('x', category: ChallengeCategory.addition).rules,
+        'local-v2',
+      );
+
+      final state = await ChallengeState.load(MemoryChallengeStore());
+      final old = ChallengeResult(
+        id: 'old',
+        category: ChallengeCategory.addition,
+        mode: SpeechMode.placeValue,
+        correct: 10,
+        total: 10,
+        elapsedMs: 1000,
+        playedAt: DateTime.utc(2026, 9, 13),
+        eligible: true,
+        rules: 'local-v1',
+      );
+      await state.record(old);
+      await state.record(
+        result('new', category: ChallengeCategory.addition, correct: 7),
+      );
+      // The old best stays stored but is neither shown nor counted.
+      expect(state.bests.map((r) => r.id), ['old', 'new']);
+      expect(state.currentBests.map((r) => r.id), ['new']);
+      expect(
+        ChallengeResult.fromJson(
+          jsonDecode(jsonEncode(old.toJson())) as Map<String, dynamic>,
+        ).rules,
+        'local-v1',
+      );
+    },
+  );
   test(
     'accuracy beats speed and only Zwanzigeins results create records',
     () async {

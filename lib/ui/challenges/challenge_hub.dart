@@ -88,7 +88,7 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
                 ),
               const SizedBox(height: 16),
               const Text(
-                '10 Aufgaben · Zahlen 11–99\nBausteine: 21–99 ohne volle Zehner. Richtig vor schnell. Kein Zeitlimit.',
+                '10 Aufgaben · Zahlen 11–99\nBausteine: 21–99 ohne volle Zehner. Kopfrechnen: Aufgabe hören, Ergebnis eintippen. Richtig vor schnell. Kein Zeitlimit.',
               ),
               const SizedBox(height: 10),
               const Text(
@@ -280,7 +280,7 @@ class ChallengeHub extends StatelessWidget {
             ),
             MetricPill(
               icon: Icons.workspace_premium_outlined,
-              value: '${state.bests.length}',
+              value: '${state.currentBests.length}',
               label: 'Bestwerte',
             ),
             if (lastResult != null)
