@@ -20,12 +20,11 @@ class _ChallengeBoardsState extends State<ChallengeBoards> {
   ChallengeCategory _category = ChallengeCategory.mixed;
   @override
   Widget build(BuildContext context) {
-    final bests = widget.state.bests
+    final bests = widget.state.currentBests
         .where(
           (r) =>
               r.category == _category &&
               r.mode == SpeechMode.placeValue &&
-              r.rules == ChallengeRound.rules &&
               r.total == 10,
         )
         .toList();

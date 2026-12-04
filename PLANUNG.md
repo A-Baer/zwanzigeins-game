@@ -34,8 +34,19 @@ Texthilfe und Hintergrundwechsel schließen einen Bestwert aus. Geräteduelle z�
 nicht als Einzelbestwerte. Die Baustein-Kategorie nutzt zunächst 21–99 ohne volle
 Zehner, die übrigen Kategorien 11–99.
 
+Kopfrechnen wird vorgelesen und nicht in Ziffern gezeigt: im Duell für Spieler 1
+traditionell, sonst nach Zwanzigeins. Das Ergebnis wird über einen Ziffernblock von
+links nach rechts eingetippt (Zehner, dann Einer). Beide Summanden sind zweistellig
+ohne volle Zehner, die Summe bleibt unter 100. Jede Runde hat ein festes
+Schwierigkeitsprofil: zwei Fünftel der Additionsaufgaben ohne, der Rest mit
+Zehnerübergang (reine Kopfrechenrunde 4 + 6, Zahlenmix 1 + 1). Nach der Antwort
+zeigt die App den Rechenweg „Zehner zuerst" und benennt einen Zahlendreher.
+
 Die lokalen Regeln heißen `local-v1`: Richtigkeit vor Antwortzeit, zehn Aufgaben,
 kein Zeitlimit, Antwortzeit inklusive Audio/Eingabe und ohne Feedback/Übergabe.
+Kopfrechnen und Zahlenmix laufen seit der Umstellung unter `local-v2`; ältere
+Bestwerte dieser beiden Kategorien sind damit nicht mehr vergleichbar und werden
+nicht mehr angezeigt.
 Dies sind Übungsregeln, keine freigegebene Online-Wertung. Online-Funktionen bleiben
 sichtbar als nicht verfügbar gekennzeichnet. Der API-Entwurf steht in
 [docs/ONLINE_API.md](docs/ONLINE_API.md); Backend und Netzwerkadapter sind noch nicht
@@ -342,9 +353,10 @@ Lernziel: Übertragung in alltagsnahe Situationen.
 
 ### 7.7 Kopfrechen-Reise
 
-Im ersten Ausbau werden zwei Zahlen zwischen 1 und 98 addiert; die Summe liegt
-zwischen 11 und 99. Die Aufgabe wird gezeigt und das Ergebnis ausgewählt. Später
-können vorgelesene Aufgaben, freie Eingabe und weitere Rechenarten folgen.
+Zwei zweistellige Zahlen ohne volle Zehner werden addiert; die Summe liegt
+zwischen 22 und 99. Die Aufgabe wird in der Sprechweise der Runde vorgelesen und
+das Ergebnis über einen Ziffernblock eingetippt. Die Zahl der Aufgaben mit und
+ohne Zehnerübergang ist je Runde fest. Später können weitere Rechenarten folgen.
 
 ### 7.8 Spieler-Challenges
 

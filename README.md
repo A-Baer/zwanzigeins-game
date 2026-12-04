@@ -53,6 +53,7 @@ Systembrowser geöffnet.
 Der Einstieg ist jetzt `Challenges | Lernen | Ranglisten | Profil | Mehr`.
 
 - Zahlenmix mit zehn Aufgaben sowie Hörspur, Zahlwort-Zuordnung, Baustein-Ordnen und Addition
+- Kopfrechnen als Hör-Aufgabe mit Ziffernblock, festen Stufen (ohne/mit Zehnerübergang) und Rechenweg im Feedback
 - Einzelversuche und Disziplinen immer in der Zwanzigeins-Sprechweise
 - zwei Spieler nacheinander an einem Gerät: Spieler 1 traditionell, Spieler 2 mit Zwanzigeins
 - lokale Zwanzigeins-Bestwerte je Kategorie und die letzten 50 Einzelversuche

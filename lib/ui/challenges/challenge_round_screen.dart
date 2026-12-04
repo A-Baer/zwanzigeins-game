@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/app_theme.dart';
 import '../../app/challenge_state.dart';
@@ -6,6 +7,7 @@ import '../../domain/challenges/challenge.dart';
 import '../../domain/number_words.dart';
 import '../../services/speech_service.dart';
 import '../widgets/common.dart';
+import '../widgets/digit_pad.dart';
 
 enum _Phase { handoff, playing, results }
 
@@ -40,9 +42,20 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
       _allowExit = false;
   String? _saveError;
   String? _answer;
+  String _typed = '';
   bool get _duel => widget.modes.length == 2;
   SpeechMode get _mode => widget.modes[_player];
   ChallengeQuestion get _question => widget.round.questions[_index];
+  bool get _addition => _question.category == ChallengeCategory.addition;
+
+  /// Every addition result has a tens and a ones digit.
+  static const int _answerDigits = 2;
+  bool get _padEnabled =>
+      _phase == _Phase.playing &&
+      _addition &&
+      !_checked &&
+      !_speechPending &&
+      (_heard || _fallback);
 
   @override
   void initState() {
@@ -83,7 +96,9 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
     bool worked = false;
     try {
       worked = await widget.speechService.speak(
-        NumberWords.speakable(_question.number, _mode),
+        _addition
+            ? _question.additionSpeech(_mode)
+            : NumberWords.speakable(_question.number, _mode),
       );
     } catch (_) {
       worked = false;
@@ -97,6 +112,54 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
         _assisted = true;
       }
     });
+  }
+
+  void _typeDigit(String digit) {
+    if (!_padEnabled || _typed.length >= _answerDigits) return;
+    setState(() => _typed += digit);
+  }
+
+  void _eraseDigit() {
+    if (!_padEnabled || _typed.isEmpty) return;
+    setState(() => _typed = _typed.substring(0, _typed.length - 1));
+  }
+
+  void _submitTyped() {
+    if (!_padEnabled || _typed.length != _answerDigits) return;
+    _check(_typed);
+  }
+
+  /// Lets a hardware keyboard drive the number pad of addition tasks.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || _phase != _Phase.playing || !_addition) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      if (_checked) {
+        _next();
+        return KeyEventResult.handled;
+      }
+      if (_padEnabled && _typed.length == _answerDigits) {
+        _submitTyped();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (!_padEnabled) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.backspace) {
+      _eraseDigit();
+      return KeyEventResult.handled;
+    }
+    final character = event.character;
+    if (character != null &&
+        character.length == 1 &&
+        '0123456789'.contains(character)) {
+      _typeDigit(character);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _check(String answer) {
@@ -121,6 +184,7 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
         _fallback = false;
         _heard = false;
         _answer = null;
+        _typed = '';
         _selectedTokens.clear();
         _clock
           ..reset()
@@ -151,6 +215,7 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
         _assisted = false;
         _heard = false;
         _answer = null;
+        _typed = '';
         _selectedTokens.clear();
         _phase = _Phase.handoff;
       });
@@ -343,14 +408,90 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
     ],
   );
 
-  Widget _play() {
+  Widget _play() => LayoutBuilder(
+    builder: (context, constraints) => _playBody(constraints.maxHeight),
+  );
+
+  /// [bodyHeight] is the room below the app bar and inside the safe area.
+  Widget _playBody(double bodyHeight) {
     final q = _question;
     final tokens = q.category == ChallengeCategory.build
         ? q.tokens(_mode)
         : <String>[];
-    return ListView(
+    final addition = q.category == ChallengeCategory.addition;
+    final audio = addition || q.category == ChallengeCategory.listen;
+    // The number pad needs the room, so addition tasks use a tighter header
+    // and keep the keys pinned below the scrolling part.
+    final pinKeys = addition && !_checked;
+    // Where the room is short, or the text large, headline and hint give way
+    // so the listen button stays above the pad.
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final tight = addition && bodyHeight / textScale < 560;
+    final fallbackBox = Center(
+      child: Container(
+        key: const Key('challenge-fallback'),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceGreen,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          addition
+              ? q.additionSpeech(_mode)
+              : NumberWords.speakable(q.number, _mode),
+          textAlign: TextAlign.center,
+          style: tight
+              ? Theme.of(context).textTheme.titleMedium
+              : Theme.of(context).textTheme.headlineSmall,
+        ),
+      ),
+    );
+    final double gap = tight ? 10 : (addition ? 16 : 28);
+    final double speakSize = addition ? 88 : 132;
+    final speakButton = SizedBox(
+      width: speakSize,
+      height: speakSize,
+      child: FilledButton(
+        key: const Key('challenge-speak'),
+        onPressed: _checked || _speechPending ? null : _speak,
+        style: FilledButton.styleFrom(
+          shape: const CircleBorder(),
+          padding: const EdgeInsets.all(8),
+          backgroundColor: _speechPending ? AppColors.darkGreen : AppColors.ink,
+        ),
+        // Scales the label down instead of wrapping it at large text sizes.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _speechPending
+                    ? Icons.graphic_eq_rounded
+                    : _heard
+                    ? Icons.replay_rounded
+                    : Icons.volume_up_rounded,
+                color: AppColors.green,
+                size: addition ? 30 : 42,
+              ),
+              const SizedBox(height: 5),
+              Text(
+                _speechPending
+                    ? 'Läuft …'
+                    : _heard
+                    ? 'Nochmal'
+                    : 'Anhören',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final list = ListView(
       key: ValueKey('$_player/$_index'),
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
+      shrinkWrap: pinKeys,
+      padding: EdgeInsets.fromLTRB(22, 14, 22, pinKeys ? 10 : 28),
       children: [
         Row(
           children: [
@@ -387,90 +528,64 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
             ),
           ],
         ),
-        const SizedBox(height: 28),
-        Text(switch (q.category) {
-          ChallengeCategory.listen => 'Welche Zahl hörst du?',
-          ChallengeCategory.build => 'Bringe die Zahl in Leserichtung.',
-          ChallengeCategory.addition => 'Wie viel ist das?',
-          ChallengeCategory.match => 'Welches Zahlwort passt?',
-          ChallengeCategory.mixed => 'Welche Antwort passt?',
-        }, style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 8),
-        Text(switch (q.category) {
-          ChallengeCategory.listen => 'Höre genau hin und wähle die Ziffern.',
-          ChallengeCategory.build => 'Tippe die Bausteine nacheinander an.',
-          ChallengeCategory.addition => 'Addiere beide Zahlen im Kopf.',
-          _ => 'Wähle eine Antwort aus.',
-        }, style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: 28),
-        if (q.category == ChallengeCategory.listen) ...[
-          Center(
-            child: SizedBox(
-              width: 132,
-              height: 132,
-              child: FilledButton(
-                key: const Key('challenge-speak'),
-                onPressed: _checked || _speechPending ? null : _speak,
-                style: FilledButton.styleFrom(
-                  shape: const CircleBorder(),
-                  backgroundColor: _speechPending
-                      ? AppColors.darkGreen
-                      : AppColors.ink,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      _speechPending
-                          ? Icons.graphic_eq_rounded
-                          : _heard
-                          ? Icons.replay_rounded
-                          : Icons.volume_up_rounded,
-                      color: AppColors.green,
-                      size: 42,
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      _speechPending
-                          ? 'Läuft …'
-                          : _heard
-                          ? 'Nochmal'
-                          : 'Anhören',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        SizedBox(height: gap),
+        if (!tight)
+          Text(switch (q.category) {
+            ChallengeCategory.listen => 'Welche Zahl hörst du?',
+            ChallengeCategory.build => 'Bringe die Zahl in Leserichtung.',
+            ChallengeCategory.addition => 'Wie viel ist das?',
+            ChallengeCategory.match => 'Welches Zahlwort passt?',
+            ChallengeCategory.mixed => 'Welche Antwort passt?',
+          }, style: Theme.of(context).textTheme.headlineMedium),
+        // An addition task that is read takes the place of the hint, so it is
+        // never hidden behind the pinned keys.
+        if (addition && _fallback) ...[
+          if (!tight) const SizedBox(height: 8),
+          fallbackBox,
+        ] else if (!tight) ...[
           const SizedBox(height: 8),
-          TextButton(
-            onPressed: _checked
-                ? null
-                : () => setState(() {
-                    _fallback = true;
-                    _assisted = true;
-                  }),
-            child: const Text('Stattdessen lesen (ohne Bestwert)'),
+          Text(switch (q.category) {
+            ChallengeCategory.listen => 'Höre genau hin und wähle die Ziffern.',
+            ChallengeCategory.build => 'Tippe die Bausteine nacheinander an.',
+            ChallengeCategory.addition =>
+              'Höre die Aufgabe und tippe das Ergebnis ein.',
+            _ => 'Wähle eine Antwort aus.',
+          }, style: Theme.of(context).textTheme.bodyMedium),
+        ],
+        SizedBox(height: gap),
+        if (audio) ...[
+          Center(
+            child: addition
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        speakButton,
+                        const SizedBox(width: 14),
+                        DigitSlots(
+                          value: _typed,
+                          labels: const ['Zehner', 'Einer'],
+                          enabled: _padEnabled,
+                        ),
+                      ],
+                    ),
+                  )
+                : speakButton,
           ),
-          if (_fallback)
-            Center(
-              child: Container(
-                key: const Key('challenge-fallback'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceGreen,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  NumberWords.speakable(q.number, _mode),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
+          if (!addition) const SizedBox(height: 8),
+          if (!(addition && _fallback))
+            TextButton(
+              onPressed: _checked
+                  ? null
+                  : () => setState(() {
+                      _fallback = true;
+                      _assisted = true;
+                    }),
+              child: const Text('Stattdessen lesen (ohne Bestwert)'),
             ),
+          if (_fallback && !addition) fallbackBox,
         ] else
           Center(
             child: Container(
@@ -480,14 +595,9 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
                 borderRadius: BorderRadius.circular(26),
               ),
               child: Text(
-                q.category == ChallengeCategory.addition
-                    ? q.additionExpression
-                    : '${q.number}',
-                key: q.category == ChallengeCategory.addition
-                    ? const Key('addition-expression')
-                    : null,
-                style: TextStyle(
-                  fontSize: q.category == ChallengeCategory.addition ? 46 : 68,
+                '${q.number}',
+                style: const TextStyle(
+                  fontSize: 68,
                   height: 1,
                   fontWeight: FontWeight.w900,
                   color: Colors.white,
@@ -495,7 +605,7 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
               ),
             ),
           ),
-        const SizedBox(height: 20),
+        if (!addition) const SizedBox(height: 20),
         if (q.category == ChallengeCategory.build) ...[
           Container(
             padding: const EdgeInsets.all(20),
@@ -539,7 +649,7 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
                 : () => _check(_selectedTokens.map((i) => tokens[i]).join()),
             child: const Text('Prüfen'),
           ),
-        ] else
+        ] else if (!addition)
           ...q.options(_mode).map((option) {
             final correct = option == q.answer(_mode);
             final selected = option == _answer;
@@ -585,7 +695,7 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
             );
           }),
         if (_checked) ...[
-          const SizedBox(height: 18),
+          SizedBox(height: addition ? 6 : 18),
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -601,20 +711,32 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
                 Text(
                   _right
                       ? 'Richtig – genau so!'
-                      : q.category == ChallengeCategory.addition
-                      ? 'Fast. Rechne beide Zahlen noch einmal zusammen.'
-                      : 'Fast. Schau dir die Richtung noch einmal an.',
+                      : !addition
+                      ? 'Fast. Schau dir die Richtung noch einmal an.'
+                      : q.isTransposition(_answer ?? '')
+                      ? 'Zahlendreher: Du hast $_answer getippt, richtig ist ${q.number}.'
+                      : 'Fast. Schau dir den Rechenweg an.',
                   style: TextStyle(
                     color: _right ? AppColors.success : AppColors.error,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  q.category == ChallengeCategory.addition
-                      ? '${q.additionExpression} = ${q.number}'
-                      : '${q.number} → ${_mode.word(q.number)}',
-                ),
+                if (addition) ...[
+                  Text(
+                    '${q.additionExpression} = ${q.number}',
+                    key: const Key('addition-expression'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Zehner zuerst: ${q.additionSteps[0]}'),
+                  Text('Dann die Einer: ${q.additionSteps[1]}'),
+                  Text(
+                    'Zusammen: ${q.additionSteps[2]} → ${_mode.word(q.number)}',
+                    key: const Key('addition-result-word'),
+                  ),
+                ] else
+                  Text('${q.number} → ${_mode.word(q.number)}'),
               ],
             ),
           ),
@@ -630,6 +752,29 @@ class _ChallengeRoundScreenState extends State<ChallengeRoundScreen>
           ),
         ],
       ],
+    );
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Column(
+        children: [
+          // While the keys are shown the list only takes the height it needs,
+          // so the pad follows the task directly and never leaves the screen.
+          Flexible(fit: pinKeys ? FlexFit.loose : FlexFit.tight, child: list),
+          if (pinKeys)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
+              child: DigitKeys(
+                value: _typed,
+                length: _answerDigits,
+                enabled: _padEnabled,
+                onDigit: _typeDigit,
+                onBackspace: _eraseDigit,
+                onSubmit: _submitTyped,
+              ),
+            ),
+        ],
+      ),
     );
   }
 

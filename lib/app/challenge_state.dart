@@ -17,6 +17,14 @@ class ChallengeState extends ChangeNotifier {
     _snapshot.bests.where((result) => result.mode == SpeechMode.placeValue),
   );
 
+  /// Bests under the rules a category is played with today. Bests kept under
+  /// an earlier rule version stay stored but are no longer shown or counted.
+  List<ChallengeResult> get currentBests => List.unmodifiable(
+    bests.where(
+      (result) => result.rules == ChallengeRound.rulesFor(result.category),
+    ),
+  );
+
   // Serialize read-modify-write operations; publish only after durable save.
   Future<void> _update(ChallengeSnapshot Function() create) {
     final operation = _pending.then((_) async {

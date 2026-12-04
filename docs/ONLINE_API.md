@@ -9,7 +9,8 @@ bleiben unverändert. `challenge_practice_v1` enthält ausschließlich lokale Da
 
 `ChallengeFactory`, `ChallengeQuestion` und `ChallengeResult` sind lokale Modelle;
 sie enthalten Lösungen und sind NICHT als Online-Payloads geeignet. Die lokale
-Wertung `local-v1` ermittelt richtige Antworten vor Antwortzeit. Der Timer umfasst
+Wertung `local-v1` (Kopfrechnen und Zahlenmix: `local-v2`, seit Addition gehört und
+eingetippt wird) ermittelt richtige Antworten vor Antwortzeit. Der Timer umfasst
 Audio und Eingabe, aber kein Feedback/Übergaben. Es gibt kein Zeitlimit. Zeiten
 sind geräteabhängig. Texthilfe oder Hintergrundwechsel schließen Bestwerte aus.
 Ein Geräteduell wird nur am Ende verglichen und nicht als Einzelbestwert gespeichert.
