@@ -87,8 +87,12 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
                   mode: SpeechMode.placeValue,
                 ),
               const SizedBox(height: 16),
-              const Text(
-                '10 Aufgaben · Zahlen 11–99\nBausteine: 21–99 ohne volle Zehner. Kopfrechnen: Aufgabe hören, Ergebnis eintippen. Richtig vor schnell. Kein Zeitlimit.',
+              Text(
+                '10 Aufgaben · Zahlen 11–99\n'
+                'Bausteine: 21–99 ohne volle Zehner. '
+                '${widget.duel ? '' : 'Kopfrechnen: Aufgabe hören, Ergebnis eintippen. '}'
+                'Richtig vor schnell. Kein Zeitlimit.',
+                key: const Key('challenge-setup-rules'),
               ),
               const SizedBox(height: 10),
               const Text(
@@ -101,7 +105,9 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
                     Navigator.of(context).pushReplacement<void, void>(
                       MaterialPageRoute(
                         builder: (_) => ChallengeRoundScreen(
-                          round: ChallengeFactory().create(widget.category),
+                          round: widget.duel
+                              ? ChallengeFactory().createDuel()
+                              : ChallengeFactory().create(widget.category),
                           modes: widget.duel
                               ? const [
                                   SpeechMode.traditional,

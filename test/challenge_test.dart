@@ -94,6 +94,28 @@ void main() {
       expect(mixed.map((q) => q.crossesTen).toSet(), {true, false});
     }
   });
+  test('a duel mixes three kinds and has no mental arithmetic', () {
+    for (var seed = 0; seed < 100; seed++) {
+      final round = ChallengeFactory(random: Random(seed)).createDuel();
+      expect(round.category, ChallengeCategory.mixed);
+      expect(round.questions.length, 10);
+      final kinds = [for (final q in round.questions) q.category];
+      expect(kinds.toSet(), {
+        ChallengeCategory.listen,
+        ChallengeCategory.match,
+        ChallengeCategory.build,
+      });
+      for (final kind in kinds.toSet()) {
+        expect(kinds.where((k) => k == kind).length, greaterThanOrEqualTo(3));
+      }
+      for (final q in round.questions) {
+        expect(q.leftOperand, isNull);
+        for (final mode in SpeechMode.values) {
+          expect(q.options(mode), contains(q.answer(mode)));
+        }
+      }
+    }
+  });
   test('addition is spoken per mode and explained tens first', () {
     final plain = ChallengeQuestion(
       number: 78,

@@ -27,16 +27,18 @@ Der lokale Prototyp enthält jetzt die Navigation Challenges, Lernen, Ranglisten
 Profil und Mehr. Spielbar sind zehnteilige Zahlenmix-Runden, die vier Kategorien
 Hören/Zahlwort-Zuordnung/Bausteine/Kopfrechnen und Freundschaftsduelle nacheinander
 an einem Gerät. In Duellen spricht Spieler 1 immer traditionell und Spieler 2 immer
-nach Zwanzigeins; Aufgaben und Reihenfolge bleiben gleich. Einzelrunden und
+nach Zwanzigeins; Aufgaben und Reihenfolge bleiben gleich. Ein Duell mischt Hören,
+Zahlwort-Zuordnung und Bausteine; Kopfrechnen gehört nicht dazu. Einzelrunden und
 Disziplinen laufen immer nach Zwanzigeins. Lokale Zwanzigeins-Bestwerte und eine
 begrenzte Versuchshistorie werden getrennt vom Lernfortschritt gespeichert.
 Texthilfe und Hintergrundwechsel schließen einen Bestwert aus. Geräteduelle zählen
 nicht als Einzelbestwerte. Die Baustein-Kategorie nutzt zunächst 21–99 ohne volle
 Zehner, die übrigen Kategorien 11–99.
 
-Kopfrechnen wird vorgelesen und nicht in Ziffern gezeigt: im Duell für Spieler 1
-traditionell, sonst nach Zwanzigeins. Das Ergebnis wird über einen Ziffernblock von
-links nach rechts eingetippt (Zehner, dann Einer). Beide Summanden sind zweistellig
+Kopfrechnen wird nach Zwanzigeins vorgelesen und nicht in Ziffern gezeigt; es
+kommt nur im Zahlenmix und als eigene Disziplin vor. Das Ergebnis wird über einen
+Ziffernblock von links nach rechts eingetippt (Zehner, dann Einer). Beide Summanden
+sind zweistellig
 ohne volle Zehner, die Summe bleibt unter 100. Jede Runde hat ein festes
 Schwierigkeitsprofil: zwei Fünftel der Additionsaufgaben ohne, der Rest mit
 Zehnerübergang (reine Kopfrechenrunde 4 + 6, Zahlenmix 1 + 1). Nach der Antwort

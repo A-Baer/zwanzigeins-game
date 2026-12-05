@@ -150,18 +150,34 @@ class ChallengeFactory {
           (left, right),
   ];
 
-  ChallengeRound create(ChallengeCategory category) {
-    final kinds = List.generate(
-      10,
-      (i) => category == ChallengeCategory.mixed
-          ? [
-              ChallengeCategory.listen,
-              ChallengeCategory.match,
-              ChallengeCategory.build,
-              ChallengeCategory.addition,
-            ][i % 4]
-          : category,
-    )..shuffle(random);
+  static const List<ChallengeCategory> _mixKinds = [
+    ChallengeCategory.listen,
+    ChallengeCategory.match,
+    ChallengeCategory.build,
+    ChallengeCategory.addition,
+  ];
+
+  /// A duel has no mental arithmetic: it mixes the other three kinds.
+  static const List<ChallengeCategory> _duelKinds = [
+    ChallengeCategory.listen,
+    ChallengeCategory.match,
+    ChallengeCategory.build,
+  ];
+
+  ChallengeRound create(ChallengeCategory category) => _create(
+    category,
+    category == ChallengeCategory.mixed ? _mixKinds : [category],
+  );
+
+  /// The task mix both players of a duel solve.
+  ChallengeRound createDuel() => _create(ChallengeCategory.mixed, _duelKinds);
+
+  ChallengeRound _create(
+    ChallengeCategory category,
+    List<ChallengeCategory> mix,
+  ) {
+    final kinds = List.generate(10, (i) => mix[i % mix.length])
+      ..shuffle(random);
     // Fixed difficulty profile: two fifths of the addition tasks stay within
     // the ten, the rest cross it. Only the order is random.
     final additions = kinds
