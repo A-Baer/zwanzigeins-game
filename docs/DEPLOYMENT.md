@@ -28,6 +28,20 @@ Nginx-Datei und ein eigenes Let's-Encrypt-Zertifikat.
 Beide Setup-Skripte sind wiederholbar. Das TLS-Skript prüft, dass Certbot die
 vorhandene Website-Konfiguration nicht verändert hat.
 
+Sobald Certbot die Nginx-Datei des Spiels um TLS ergänzt hat, ersetzt
+`server-setup.sh` sie nicht mehr. Regeln, die später in die Vorlage kommen, rüstet
+das Skript in der vorhandenen Datei nach und stellt sie wieder her, falls Nginx die
+Änderung ablehnt.
+
+## Browser-Cache
+
+Flutter gibt `main.dart.js`, Schriften und CanvasKit ohne Versionskennung im
+Dateinamen aus. Nginx sendet deshalb für alle App-Dateien `Cache-Control: no-cache`:
+Der Browser darf sie speichern, fragt aber vor jeder Verwendung nach, ob sie noch
+aktuell sind. Ohne diese Regel sehen wiederkehrende Besucher nach einem Deployment
+tagelang den alten Stand. `index.html` und `flutter_bootstrap.js` werden gar nicht
+gespeichert.
+
 ## Deployment
 
 Nur ein vollständiger Commit-SHA, der exakt `origin/main` und dem sauberen lokalen

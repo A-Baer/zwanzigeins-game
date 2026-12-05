@@ -13,6 +13,9 @@ FLUTTER_SHA256='5b45f0ceda99b9bebdc873e7e69f6450aeb4c30f454b505e2e62fc9255a907d3
 FLUTTER_PATH="/opt/flutter-$FLUTTER_VERSION"
 NGINX_AVAILABLE="/etc/nginx/sites-available/$DOMAIN"
 NGINX_ENABLED="/etc/nginx/sites-enabled/$DOMAIN"
+# Flutter does not fingerprint main.dart.js or its fonts. Without this rule a
+# browser keeps them for days and returning visitors see the previous release.
+NGINX_REVALIDATE_RULE='add_header Cache-Control "no-cache" always;'
 
 log() { printf '\n[%s] %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -87,6 +90,8 @@ fi
 
 log 'Installing the isolated HTTP virtual host'
 nginx_temp=$(mktemp)
+nginx_backup=''
+nginx_created=0
 cat > "$nginx_temp" <<NGINX
 # Managed by zwanzigeins-game infrastructure/server-setup.sh.
 server {
@@ -108,6 +113,7 @@ server {
     }
 
     location / {
+        $NGINX_REVALIDATE_RULE
         try_files \$uri \$uri/ /index.html;
     }
 
@@ -119,12 +125,42 @@ if [[ -f "$NGINX_AVAILABLE" ]] && grep -q '# managed by Certbot' "$NGINX_AVAILAB
         || fail 'Existing TLS virtual host has an unexpected server name.'
     grep -q "root $DEPLOY_PATH/current;" "$NGINX_AVAILABLE" \
         || fail 'Existing TLS virtual host has an unexpected document root.'
+    # Certbot added TLS to this file, so it is never replaced. A rule the
+    # template gained later is inserted into the existing file instead.
+    if ! grep -qF "$NGINX_REVALIDATE_RULE" "$NGINX_AVAILABLE"; then
+        [[ "$(grep -c '^    location / {$' "$NGINX_AVAILABLE")" == 1 ]] \
+            || fail 'Existing TLS virtual host has no single "location /" block to extend.'
+        nginx_backup=$(mktemp)
+        cp "$NGINX_AVAILABLE" "$nginx_backup"
+        awk -v rule="        $NGINX_REVALIDATE_RULE" \
+            '{ print } $0 == "    location / {" { print rule }' "$nginx_backup" > "$nginx_temp"
+        install -m 0644 -o root -g root "$nginx_temp" "$NGINX_AVAILABLE"
+    fi
 else
+    if [[ -f "$NGINX_AVAILABLE" ]]; then
+        nginx_backup=$(mktemp)
+        cp "$NGINX_AVAILABLE" "$nginx_backup"
+    else
+        nginx_created=1
+    fi
     install -m 0644 -o root -g root "$nginx_temp" "$NGINX_AVAILABLE"
 fi
 rm -f "$nginx_temp"
 ln -sfn "$NGINX_AVAILABLE" "$NGINX_ENABLED"
-nginx -t
+if ! nginx -t; then
+    # A broken file would also stop the other sites at the next reload.
+    if [[ -n "$nginx_backup" ]]; then
+        install -m 0644 -o root -g root "$nginx_backup" "$NGINX_AVAILABLE"
+        rm -f "$nginx_backup"
+        fail 'Nginx rejected the virtual host; the previous file was restored.'
+    fi
+    if (( nginx_created )); then
+        rm -f "$NGINX_ENABLED" "$NGINX_AVAILABLE"
+        fail 'Nginx rejected the new virtual host; it was removed again.'
+    fi
+    fail 'Nginx rejected the configuration.'
+fi
+[[ -z "$nginx_backup" ]] || rm -f "$nginx_backup"
 systemctl reload nginx
 
 log 'Verifying isolation from the existing website virtual host'
@@ -133,7 +169,7 @@ nginx -T 2>/dev/null | grep -q "server_name baer-software.com www.baer-software.
 nginx -T 2>/dev/null | grep -q "server_name $DOMAIN;" \
     || fail 'Zwanzigeins virtual host is not active.'
 curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-    --header "Host: $DOMAIN" http://127.0.0.1/ | grep -Eq '^(200|404)$' \
+    --header "Host: $DOMAIN" http://127.0.0.1/ | grep -Eq '^(200|301|308|404)$' \
     || fail 'The isolated HTTP virtual host is not reachable.'
 
 log 'Server setup completed without changing DNS or TLS'
