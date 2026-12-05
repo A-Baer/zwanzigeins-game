@@ -125,8 +125,8 @@ void main() {
     tester,
   ) async {
     final state = await ChallengeState.load(MemoryChallengeStore());
-    final round = ChallengeFactory(random: Random(2))
-        .create(ChallengeCategory.mixed);
+    final round = ChallengeFactory(random: Random(2)).createDuel();
+    final speech = RecordingSpeechService();
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -134,7 +134,7 @@ void main() {
           round: round,
           modes: const [SpeechMode.traditional, SpeechMode.placeValue],
           state: state,
-          speechService: FakeSpeechService(),
+          speechService: speech,
         ),
       ),
     );
@@ -143,6 +143,13 @@ void main() {
     expect(find.text('10 / 10 richtig'), findsNothing);
     await solve(tester, round, SpeechMode.placeValue);
     expect(find.text('10 / 10 richtig'), findsNWidgets(2));
+    // Each player hears the listening tasks in their own number words.
+    expect(speech.spoken, [
+      for (final mode in [SpeechMode.traditional, SpeechMode.placeValue])
+        for (final q in round.questions)
+          if (q.category == ChallengeCategory.listen)
+            NumberWords.speakable(q.number, mode),
+    ]);
     expect(state.results, isEmpty);
     expect(state.bests, isEmpty);
   });
@@ -268,32 +275,6 @@ void main() {
     expect(state.results.single.rules, 'local-v2');
     expect(state.results.single.eligible, isTrue);
     expect(state.bests.single.id, state.results.single.id);
-  });
-  testWidgets('addition duel speaks each role in its own number words', (
-    tester,
-  ) async {
-    final state = await ChallengeState.load(MemoryChallengeStore());
-    final round = ChallengeFactory(random: Random(5))
-        .create(ChallengeCategory.addition);
-    final speech = RecordingSpeechService();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: ChallengeRoundScreen(
-          round: round,
-          modes: const [SpeechMode.traditional, SpeechMode.placeValue],
-          state: state,
-          speechService: speech,
-        ),
-      ),
-    );
-    await solve(tester, round, SpeechMode.traditional);
-    await solve(tester, round, SpeechMode.placeValue);
-    expect(speech.spoken, [
-      for (final mode in [SpeechMode.traditional, SpeechMode.placeValue])
-        for (final q in round.questions) q.additionSpeech(mode),
-    ]);
-    expect(find.text('10 / 10 richtig'), findsNWidgets(2));
   });
   testWidgets('addition without audio is read and counts as practice', (
     tester,
@@ -497,8 +478,7 @@ void main() {
             theme: AppTheme.light(),
             home: ChallengeRoundScreen(
               round: round,
-              // The traditional words are the longest the box has to hold.
-              modes: const [SpeechMode.traditional, SpeechMode.placeValue],
+              modes: const [SpeechMode.placeValue],
               state: state,
               speechService: unavailable
                   ? UnavailableSpeechService()
@@ -522,7 +502,7 @@ void main() {
         expect(tester.getRect(task).bottom, lessThanOrEqualTo(keys.top));
         expect(
           find.text(
-            round.questions.first.additionSpeech(SpeechMode.traditional),
+            round.questions.first.additionSpeech(SpeechMode.placeValue),
           ),
           findsOneWidget,
         );
@@ -591,7 +571,7 @@ void main() {
         theme: AppTheme.light(),
         home: ChallengeRoundScreen(
           round: round,
-          modes: const [SpeechMode.traditional, SpeechMode.placeValue],
+          modes: const [SpeechMode.placeValue],
           state: state,
           speechService: FakeSpeechService(),
         ),
@@ -699,6 +679,59 @@ void main() {
 
     await tap(tester, find.text('Profil'));
     expect(find.text('Bevorzugte Sprechweise'), findsNothing);
+  });
+  testWidgets('a duel started from the hub has no mental arithmetic', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ZwanzigeinsApp(
+        progressStore: MemoryProgressStore(),
+        challengeStore: MemoryChallengeStore(),
+        speechService: FakeSpeechService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Duell vorbereiten'));
+    final rules = tester.widget<Text>(
+      find.byKey(const Key('challenge-setup-rules')),
+    );
+    expect(rules.data, isNot(contains('Kopfrechnen')));
+    await tap(tester, find.byKey(const Key('start-configured-challenge')));
+    final screen = tester.widget<ChallengeRoundScreen>(
+      find.byType(ChallengeRoundScreen),
+    );
+    expect(screen.modes, [SpeechMode.traditional, SpeechMode.placeValue]);
+    expect(screen.round.questions.length, 10);
+    expect(
+      screen.round.questions.map((q) => q.category),
+      isNot(contains(ChallengeCategory.addition)),
+    );
+  });
+  testWidgets('single rounds keep mental arithmetic in the mix', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ZwanzigeinsApp(
+        progressStore: MemoryProgressStore(),
+        challengeStore: MemoryChallengeStore(),
+        speechService: FakeSpeechService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('start-mixed')));
+    final rules = tester.widget<Text>(
+      find.byKey(const Key('challenge-setup-rules')),
+    );
+    expect(rules.data, contains('Kopfrechnen'));
+    await tap(tester, find.byKey(const Key('start-configured-challenge')));
+    final screen = tester.widget<ChallengeRoundScreen>(
+      find.byType(ChallengeRoundScreen),
+    );
+    expect(screen.modes, [SpeechMode.placeValue]);
+    expect(
+      screen.round.questions.map((q) => q.category),
+      contains(ChallengeCategory.addition),
+    );
   });
   for (final size in [
     const Size(320, 700),
