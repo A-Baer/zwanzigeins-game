@@ -42,7 +42,9 @@ cd "$release_path"
 export FLUTTER_SUPPRESS_ANALYTICS=true
 export PUB_CACHE="$DEPLOY_PATH/.pub-cache"
 "$FLUTTER" pub get --enforce-lockfile
-"$FLUTTER" build web --release --pwa-strategy=none
+# The Wasm dry run compiles the app a second time only to print hints. On this
+# small server it runs out of memory and stalls the other sites for minutes.
+"$FLUTTER" build web --release --pwa-strategy=none --no-wasm-dry-run
 printf '%s\n' "$DEPLOY_REVISION" > "$release_path/REVISION"
 printf '%s\n' "$DEPLOY_REVISION" > "$release_path/build/web/REVISION"
 
@@ -54,14 +56,15 @@ next_target="releases/$release_name/build/web"
 ln -s "$next_target" "$DEPLOY_PATH/current.next"
 mv -Tf "$DEPLOY_PATH/current.next" "$DEPLOY_PATH/current"
 
+# The deploy user cannot read /etc/letsencrypt, so the check does not look for
+# the certificate. It asks nginx over HTTP and follows the redirect to HTTPS
+# that exists once TLS is enabled; both ports are pinned to this server.
 health_ok=0
-if [[ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]]; then
-    curl --fail --silent --show-error --location --max-time 20 \
-        --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/?analytics=off" \
-        | grep -q '<title>Zwanzigeins' && health_ok=1
-else
-    curl --fail --silent --show-error --max-time 20 --header "Host: $DOMAIN" \
-        'http://127.0.0.1/?analytics=off' | grep -q '<title>Zwanzigeins' && health_ok=1
+health_page=$(curl --fail --silent --show-error --location --max-time 20 \
+    --resolve "$DOMAIN:80:127.0.0.1" --resolve "$DOMAIN:443:127.0.0.1" \
+    "http://$DOMAIN/?analytics=off") || health_page=''
+if [[ "$health_page" == *'<title>Zwanzigeins'* ]]; then
+    health_ok=1
 fi
 
 if (( health_ok == 0 )); then
